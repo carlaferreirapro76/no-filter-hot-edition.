@@ -8,20 +8,36 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#111;color:#fff;font-family:Arial,sans-serif;padding:22px}
+body{margin:0;background:#111;color:#fff;font-family:Arial,sans-serif;padding:18px}
 main{max-width:520px;margin:auto}
 h1{font-size:38px;color:#ff3978;margin-bottom:4px}
-.sub{color:#aaa;margin-bottom:25px}
+h2{font-size:21px}
+.sub{color:#aaa;margin-bottom:22px}
 .card{background:#202020;border:1px solid #393939;border-radius:16px;padding:18px;margin:15px 0}
 input,button{width:100%;padding:14px;border-radius:10px;font-size:16px;margin:6px 0}
 input{background:#111;color:white;border:1px solid #555}
-button{background:#ff3978;color:white;border:0;font-weight:bold}
+button{background:#ff3978;color:white;border:0;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.45}
 button.secondary{background:#393939}
-.small{color:#aaa;font-size:13px}
+button.safe{background:#24583f}
+button.nocap{background:#a64b18}
+button.chaos{background:#8e174b}
+.small{color:#aaa;font-size:13px;line-height:1.5}
 .player{padding:12px;background:#303030;border-radius:10px;margin:8px 0}
 .code{font-size:30px;letter-spacing:5px;color:#ff3978;font-weight:bold}
-.hidden{display:none}
+.hidden{display:none!important}
 #message{padding:12px;color:#ffd2df;overflow-wrap:anywhere}
+.level-button{padding:18px;text-align:left;border:2px solid transparent}
+.level-button.selected{border-color:white;box-shadow:0 0 12px #ff3978}
+.level-name{font-size:21px;display:block;margin-bottom:5px}
+.level-desc{font-size:13px;font-weight:normal}
+.game-card{background:linear-gradient(145deg,#29202a,#171717);border:1px solid #ff3978;text-align:center;padding:24px}
+.category{color:#ff75a5;font-size:13px;font-weight:bold;letter-spacing:2px}
+.card-text{font-size:23px;line-height:1.4;margin:22px 0;overflow-wrap:anywhere}
+.turn-name{font-size:22px;color:#ff75a5;font-weight:bold}
+.warning{background:#48202e;border:1px solid #ff3978;border-radius:12px;padding:15px;margin:12px 0;line-height:1.5}
+.counter{font-size:20px;color:#ff75a5;font-weight:bold}
+hr{border:0;border-top:1px solid #444;margin:18px 0}
 </style>
 </head>
 <body>
@@ -46,14 +62,50 @@ button.secondary{background:#393939}
 </div>
 
 <div class="card">
-<h2>Les joueurs</h2>
+<h2>👥 Les joueurs</h2>
 <div id="players"></div>
 <button class="secondary" id="readyButton" onclick="toggleReady()">Je suis prêt(e)</button>
-<button onclick="startGame()">Lancer la partie</button>
+</div>
+
+<div class="card" id="levelPanel">
+<h2>🎚️ Choisis ton niveau</h2>
+<div class="small">Seul l'hôte peut choisir le niveau avant de démarrer.</div>
+<button id="level0" class="level-button safe" onclick="setLevel(0)">
+<span class="level-name">SAFE ZONE 🌱</span>
+<span class="level-desc">Pour commencer en douceur</span>
+</button>
+<button id="level1" class="level-button nocap" onclick="setLevel(1)">
+<span class="level-name">NO CAP 😈</span>
+<span class="level-desc">On se lâche un peu</span>
+</button>
+<button id="level2" class="level-button chaos" onclick="setLevel(2)">
+<span class="level-name">CHAOS TOTAL 🔥</span>
+<span class="level-desc">Le niveau le plus intense</span>
+</button>
+<div id="selectedLevel" class="small"></div>
+<button id="startButton" onclick="startGame()">LANCER LA PARTIE</button>
+</div>
+
+<div id="playPanel" class="hidden">
+<div class="card game-card">
+<div class="category" id="cardCategory">NO FILTER</div>
+<div class="card-text" id="cardText">La première carte arrive...</div>
+<div class="small" id="cardNumber"></div>
 </div>
 
 <div class="card">
-<h2>Votes</h2>
+<div class="small">C'EST AU TOUR DE</div>
+<div class="turn-name" id="turnName">...</div>
+<div id="turnMessage" class="small"></div>
+<div id="passInfo"></div>
+<div id="penaltyPanel"></div>
+<button id="passButton" class="secondary hidden" onclick="registerPass()">PASSER</button>
+<button id="nextButton" class="hidden" onclick="nextTurn()">TOUR SUIVANT ➜</button>
+</div>
+</div>
+
+<div class="card">
+<h2>🗳️ Votes</h2>
 <div id="votes"></div>
 </div>
 
@@ -64,20 +116,21 @@ button.secondary{background:#393939}
 </div>
 
 <div class="card">
-<h2>Le Pote Traître</h2>
+<h2>🕵️ Le Pote Traître</h2>
 <div class="small">Réservé à l'hôte : attribue une mission secrète.</div>
 <div id="missionPlayers"></div>
 </div>
 
 <button class="secondary" onclick="leaveRoom()">Quitter le salon</button>
 </div>
+
 <div id="message"></div>
 </main>
 
 <script>
 const SUPABASE_URL = "https://zidncphfyxohpkgvbwcv.supabase.co";
 const SUPABASE_KEY = "sb_publishable__RFJD-HyyzChL4kF7_zrSw_zI-oVJhe";
-const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const db = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
 let roomId = localStorage.getItem("nf_room_id");
 let playerId = localStorage.getItem("nf_player_id");
@@ -86,12 +139,20 @@ let currentRoom = null;
 let currentPlayers = [];
 let currentRound = 1;
 let refreshTimer = null;
+let busy = false;
 
 const $ = id => document.getElementById(id);
 const say = text => $("message").textContent = text;
 
+const levels = ["SAFE ZONE","NO CAP","CHAOS TOTAL"];
+const descriptions = [
+  "Pour commencer en douceur 🌱",
+  "On se lâche un peu 😈",
+  "Le niveau le plus intense 🔥"
+];
+
 function clean(value){
-  return String(value ?? "").replace(/[&<>"']/g, c =>
+  return String(value ?? "").replace(/[&<>"']/g,c=>
     ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])
   );
 }
@@ -132,16 +193,88 @@ async function joinRoom(){
 function enterRoom(data){
   roomId = data.room_id;
   playerId = data.player_id;
-  roomCode = data.room_code;
+  roomCode = data.room_code || "";
   localStorage.setItem("nf_room_id",roomId);
   localStorage.setItem("nf_player_id",playerId);
   $("login").classList.add("hidden");
   $("game").classList.remove("hidden");
-  $("codeDisplay").textContent = roomCode;
+  $("codeDisplay").textContent = roomCode || "------";
   say("Bienvenue "+data.nickname+" !");
   refreshRoom();
   if(refreshTimer) clearInterval(refreshTimer);
   refreshTimer = setInterval(refreshRoom,2500);
+}
+
+function showLevel(){
+  if(!currentRoom) return;
+  const host = currentRoom.host_player_id === playerId;
+  const waiting = currentRoom.status === "waiting";
+  $("levelPanel").classList.toggle("hidden",!waiting);
+  $("startButton").classList.toggle("hidden",!host || !waiting);
+
+  for(let i=0;i<3;i++){
+    $("level"+i).classList.toggle("selected",currentRoom.game_level===i);
+    $("level"+i).disabled = !host || !waiting;
+  }
+
+  $("selectedLevel").textContent =
+    "Niveau sélectionné : "+levels[currentRoom.game_level || 0];
+}
+
+async function setLevel(level){
+  if(busy) return;
+  try{
+    busy = true;
+    const {error} = await db.rpc("set_game_level",{
+      p_room_id:roomId,p_level:level
+    });
+    if(error) throw error;
+    say("Niveau "+levels[level]+" sélectionné !");
+    await refreshRoom();
+  }catch(e){say(e.message);}
+  finally{busy=false;}
+}
+
+function renderCard(){
+  const room = currentRoom;
+  const playing = room && room.status === "playing";
+  $("playPanel").classList.toggle("hidden",!playing);
+  if(!playing) return;
+
+  const card = room.current_card || {};
+  const player = currentPlayers.find(p=>p.id===room.current_player_id);
+  const isMyTurn = room.current_player_id === playerId;
+  const myPasses = Number((room.pass_counts || {})[playerId] || 0);
+  const pending = Boolean((room.pending_cul_sec || {})[playerId]);
+
+  $("cardCategory").textContent = card.card_type || "NO FILTER";
+  $("cardText").textContent = card.card_text || "Aucune carte disponible.";
+  $("cardNumber").textContent =
+    levels[room.game_level || 0]+" · Tour "+currentRound;
+
+  $("turnName").textContent = player ? player.nickname : "Joueur";
+  $("turnMessage").textContent = isMyTurn
+    ? "C'est ton tour !"
+    : "En attente de "+(player ? player.nickname : "ce joueur")+"...";
+
+  $("passInfo").innerHTML =
+    `<div class="small">Tes PASSER : <span class="counter">${myPasses}/2</span></div>`;
+
+  $("passButton").classList.toggle("hidden",!isMyTurn || pending);
+  $("nextButton").classList.toggle("hidden",!isMyTurn || pending);
+
+  if(pending && isMyTurn){
+    $("penaltyPanel").innerHTML =
+      `<div class="warning">
+      <strong>🔥 PÉNALITÉ À CHOISIR</strong><br>
+      Tu as utilisé deux PASSER. Une pénalité est proposée.
+      Tu peux choisir une alternative sans alcool ou valider un défi.
+      Rien n'est obligatoire.
+      <button onclick="resolvePenalty()">CHOISIR / VALIDER MON ALTERNATIVE</button>
+      </div>`;
+  }else{
+    $("penaltyPanel").innerHTML = "";
+  }
 }
 
 async function refreshRoom(){
@@ -153,7 +286,8 @@ async function refreshRoom(){
     if(!room) throw new Error("Salon introuvable.");
 
     const {data:players,error:playersError} = await db
-      .from("players").select("*").eq("room_id",roomId).order("joined_at");
+      .from("players").select("*").eq("room_id",roomId)
+      .order("joined_at").order("id");
     if(playersError) throw playersError;
 
     currentRoom = room;
@@ -165,25 +299,32 @@ async function refreshRoom(){
       room.status === "playing" ? "🔥 Partie en cours · Tour "+currentRound :
       room.status === "finished" ? "Partie terminée" : "En attente des joueurs";
 
-    const me = currentPlayers.find(p => p.id === playerId);
-    $("readyButton").textContent = me && me.is_ready ? "Je ne suis plus prêt(e)" : "Je suis prêt(e)";
+    const me = currentPlayers.find(p=>p.id===playerId);
+    $("readyButton").textContent =
+      me && me.is_ready ? "Je ne suis plus prêt(e)" : "Je suis prêt(e)";
+    $("readyButton").classList.toggle("hidden",room.status!=="waiting");
 
-    $("players").innerHTML = currentPlayers.map(p =>
+    $("players").innerHTML = currentPlayers.map(p=>
       `<div class="player">${clean(p.nickname)}
       ${p.id===room.host_player_id ? " 👑 Hôte" : ""}
+      ${p.id===room.current_player_id && room.status==="playing" ? " 🔥 À toi de jouer" : ""}
       ${p.is_ready ? " · ✅ Prêt" : " · ⏳ En attente"}
       · Score : ${p.score || 0}</div>`
     ).join("");
 
+    showLevel();
+    renderCard();
+
     $("missionPlayers").innerHTML =
       room.host_player_id === playerId
-      ? currentPlayers.filter(p => p.id !== playerId).map(p =>
-        `<button class="secondary" data-player="${p.id}">Donner une mission à ${clean(p.nickname)}</button>`
+      ? currentPlayers.filter(p=>p.id!==playerId).map(p=>
+        `<button class="secondary" data-player="${p.id}">
+        Donner une mission à ${clean(p.nickname)}</button>`
       ).join("")
       : "Seul l'hôte peut attribuer les missions.";
 
-    document.querySelectorAll("[data-player]").forEach(button => {
-      button.addEventListener("click", () => assignMission(button.dataset.player));
+    document.querySelectorAll("[data-player]").forEach(button=>{
+      button.addEventListener("click",()=>assignMission(button.dataset.player));
     });
 
     const {data:missions,error:missionError} = await db
@@ -191,9 +332,9 @@ async function refreshRoom(){
       .eq("room_id",roomId).eq("round_number",currentRound);
     if(missionError) throw missionError;
 
-    const myMission = (missions || []).find(m => m.player_id === playerId);
+    const myMission = (missions || []).find(m=>m.player_id===playerId);
     $("mission").textContent = myMission
-      ? myMission.mission_text + (myMission.completed ? " · ✅ Accomplie" : "")
+      ? myMission.mission_text+(myMission.completed ? " · ✅ Accomplie" : "")
       : "Aucune mission pour le moment.";
 
     const {data:votes,error:voteError} = await db
@@ -201,21 +342,23 @@ async function refreshRoom(){
       .eq("room_id",roomId).eq("round_number",currentRound);
     if(voteError) throw voteError;
 
-    $("votes").innerHTML = currentRoom.status === "playing"
-      ? currentPlayers.filter(p => p.id !== playerId).map(p =>
-        `<button class="secondary" data-vote="${p.id}">Voter pour ${clean(p.nickname)}</button>`
-      ).join("") + `<div class="small">${(votes||[]).length} vote(s) enregistré(s).</div>`
+    $("votes").innerHTML = room.status==="playing"
+      ? currentPlayers.filter(p=>p.id!==playerId).map(p=>
+        `<button class="secondary" data-vote="${p.id}">
+        Voter pour ${clean(p.nickname)}</button>`
+      ).join("")+`<div class="small">${(votes||[]).length} vote(s) enregistré(s).</div>`
       : "Les votes seront disponibles quand la partie aura commencé.";
 
-    document.querySelectorAll("[data-vote]").forEach(button => {
-      button.addEventListener("click", () => vote(button.dataset.vote));
+    document.querySelectorAll("[data-vote]").forEach(button=>{
+      button.addEventListener("click",()=>vote(button.dataset.vote));
     });
+
   }catch(e){say(e.message);}
 }
 
 async function toggleReady(){
   try{
-    const me = currentPlayers.find(p => p.id===playerId);
+    const me = currentPlayers.find(p=>p.id===playerId);
     if(!me) return;
     const {error} = await db.rpc("set_player_ready",{
       p_room_id:roomId,p_ready:!me.is_ready
@@ -226,12 +369,59 @@ async function toggleReady(){
 }
 
 async function startGame(){
+  if(busy) return;
   try{
+    busy=true;
     const {error} = await db.rpc("start_game",{p_room_id:roomId});
     if(error) throw error;
     say("La partie est lancée !");
     await refreshRoom();
   }catch(e){say(e.message);}
+  finally{busy=false;}
+}
+
+async function nextTurn(){
+  if(busy) return;
+  try{
+    busy=true;
+    const {error} = await db.rpc("next_turn",{p_room_id:roomId});
+    if(error) throw error;
+    say("Tour suivant !");
+    await refreshRoom();
+  }catch(e){say(e.message);}
+  finally{busy=false;}
+}
+
+async function registerPass(){
+  if(busy) return;
+  try{
+    busy=true;
+    const {data,error} = await db.rpc("register_pass",{p_room_id:roomId});
+    if(error) throw error;
+    if(data && data.cul_sec_pending){
+      say("Deux PASSER ! Une pénalité est proposée pour toi.");
+    }else{
+      say("PASSER enregistré : "+data.pass_count+"/2.");
+    }
+    await refreshRoom();
+  }catch(e){say(e.message);}
+  finally{busy=false;}
+}
+
+async function resolvePenalty(){
+  if(busy) return;
+  const choice = confirm(
+    "Tu peux choisir librement une alternative ou un défi sans alcool. Valider ton choix et remettre ton compteur PASSER à zéro ?"
+  );
+  if(!choice) return;
+  try{
+    busy=true;
+    const {error} = await db.rpc("complete_pass_penalty",{p_room_id:roomId});
+    if(error) throw error;
+    say("Choix validé. Ton compteur PASSER est remis à zéro.");
+    await refreshRoom();
+  }catch(e){say(e.message);}
+  finally{busy=false;}
 }
 
 async function vote(targetId){
@@ -246,7 +436,7 @@ async function vote(targetId){
 }
 
 async function assignMission(targetId){
-  const player = currentPlayers.find(p => p.id === targetId);
+  const player = currentPlayers.find(p=>p.id===targetId);
   const mission = prompt("Mission secrète pour "+(player?.nickname || "ce joueur")+" :");
   if(!mission) return;
   try{
@@ -274,8 +464,10 @@ function leaveRoom(){
   if(refreshTimer) clearInterval(refreshTimer);
   localStorage.removeItem("nf_room_id");
   localStorage.removeItem("nf_player_id");
-  roomId = null;
-  playerId = null;
+  roomId=null;
+  playerId=null;
+  currentRoom=null;
+  currentPlayers=[];
   $("game").classList.add("hidden");
   $("login").classList.remove("hidden");
   say("Tu as quitté l'affichage du salon.");
@@ -290,14 +482,16 @@ function leaveRoom(){
       if(error) throw error;
       if(players && players.length){
         enterRoom({
-          room_id:roomId,player_id:playerId,
-          room_code:"------",nickname:players[0].nickname
+          room_id:roomId,
+          player_id:playerId,
+          room_code:"------",
+          nickname:players[0].nickname
         });
       }else{
         localStorage.removeItem("nf_room_id");
         localStorage.removeItem("nf_player_id");
-        roomId = null;
-        playerId = null;
+        roomId=null;
+        playerId=null;
       }
     }
   }catch(e){say("Connexion impossible : "+e.message);}
