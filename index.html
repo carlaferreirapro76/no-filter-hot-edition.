@@ -1,0 +1,212 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#100d18">
+<title>NO FILTER — HOT EDITION</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#100d18;color:#fff;font-family:Arial,sans-serif;padding:20px}
+header{text-align:center;padding:18px 0}
+h1{font-size:36px;margin:5px;color:#ff55c9;letter-spacing:2px}
+.sub{color:#c6a9d8;letter-spacing:3px;font-size:12px}
+h2{font-size:20px}
+.panel{background:#211a2d;border:1px solid #44334f;border-radius:18px;padding:18px;margin:15px 0}
+button,input,select{font:inherit;border-radius:12px;padding:13px;border:0}
+button{background:#d946ef;color:white;font-weight:bold;cursor:pointer}
+button.secondary{background:#393044;color:white}
+input,select{background:#30283b;color:white;width:100%;margin:6px 0}
+button:disabled{opacity:.4}
+.row{display:flex;gap:8px;align-items:center}
+.row button{flex:1}
+.player{display:flex;justify-content:space-between;padding:11px;background:#30283b;border-radius:10px;margin:7px 0}
+.card{text-align:center;background:linear-gradient(145deg,#382044,#191326);border:1px solid #a34db5;padding:25px 17px;border-radius:20px;margin:15px 0}
+.tag{color:#ff8ddd;font-size:12px;font-weight:bold;letter-spacing:2px}
+.question{font-size:23px;line-height:1.4;margin:25px 0}
+.small{font-size:12px;color:#b9a9c5;line-height:1.5}
+.secret{border:1px dashed #e8a43b;background:#302719}
+.hidden{display:none}
+.vote{display:flex;gap:8px;flex-wrap:wrap}
+.vote button{flex:1;min-width:40%}
+footer{text-align:center;color:#8f829a;font-size:11px;padding:20px}
+</style>
+</head>
+<body>
+<header>
+ <h1>NO FILTER</h1>
+ <div class="sub">HOT EDITION · PARTY GAME</div>
+</header>
+
+<section id="setup" class="panel">
+ <h2>🔥 Créer ta partie</h2>
+ <p class="small">Ajoute les joueurs présents autour de toi.</p>
+ <input id="name" placeholder="Prénom ou pseudo">
+ <button style="width:100%" onclick="addPlayer()">Ajouter un joueur</button>
+ <div id="players"></div>
+ <button style="width:100%;margin-top:15px" onclick="startGame()">LANCER LA PARTIE</button>
+</section>
+
+<section id="game" class="hidden">
+ <div class="panel">
+  <div class="tag">JOUEUR ACTIF</div>
+  <h2 id="activeName">—</h2>
+  <div id="turnInfo" class="small"></div>
+ </div>
+
+ <div class="panel">
+  <div class="tag">CHOISIR TON NIVEAU</div>
+  <select id="level" onchange="newCard()">
+   <option value="0">SAFE ZONE · 1 gorgée pour passer</option>
+   <option value="1">NO CAP · 2 gorgées pour passer</option>
+   <option value="2">CHAOS TOTAL · 3 gorgées pour passer</option>
+  </select>
+ </div>
+
+ <div class="card">
+  <div class="tag" id="cardType">HOT QUESTION</div>
+  <div class="question" id="question">Prêt à jouer ?</div>
+  <div class="small" id="penalty"></div>
+ </div>
+
+ <div class="panel">
+  <h2>🔐 Mission secrète</h2>
+  <p class="small">À ouvrir uniquement par le joueur actif. Passe-lui le téléphone avant de révéler sa mission.</p>
+  <button style="width:100%" onclick="revealSecret()">Révéler ma mission</button>
+  <div id="secretText" class="panel secret hidden"></div>
+  <button class="secondary hidden" id="hideSecret" onclick="hideSecret()">Masquer</button>
+ </div>
+
+ <div class="panel">
+  <h2>🗳️ Vote du groupe</h2>
+  <p class="small">Qui est le plus susceptible de réussir le prochain défi ?</p>
+  <div id="voteButtons" class="vote"></div>
+  <p id="voteResult" class="small">Votes : 0</p>
+ </div>
+
+ <div class="panel">
+  <h2>🏆 Classement</h2>
+  <div id="scores"></div>
+ </div>
+
+ <div class="row">
+  <button class="secondary" onclick="skipCard()">Passer</button>
+  <button onclick="nextTurn()">Tour suivant →</button>
+ </div>
+</section>
+
+<footer>
+NO FILTER — HOT EDITION · 18+<br>
+Toutes les missions sont facultatives. Respect et consentement avant tout.
+</footer>
+
+<script>
+const decks=[
+[
+["HOT QUESTION","Qui serait le premier à tomber amoureux ?"],
+["HOT VOTE","Qui a le meilleur pouvoir de séduction ?"],
+["HOT CONFESSION","Quelle est ta plus grande honte amoureuse ?"],
+["HOT CHALLENGE","Fais ton meilleur regard de séduction pendant 10 secondes."],
+["HOT QUESTION","Quel est ton plus gros red flag ?"]
+],
+[
+["HOT QUESTION","Quelle est la chose la plus folle que tu aies faite par amour ?"],
+["HOT CONFESSION","As-tu déjà eu un crush sur quelqu'un dans cette pièce ?"],
+["HOT VOTE","Qui est le plus mystérieux du groupe ?"],
+["HOT CHALLENGE","Raconte ton pire rendez-vous en 30 secondes."],
+["HOT QUESTION","Quel secret amoureux n'as-tu jamais raconté ?"]
+],
+[
+["HOT CHAOS","Fais une déclaration d'amour dramatique à un objet."],
+["HOT VOTE","Qui pourrait séduire toute une soirée sans effort ?"],
+["HOT CONFESSION","Quelle est ta décision sentimentale la plus impulsive ?"],
+["HOT CHALLENGE","Imite quelqu'un du groupe pendant 20 secondes."],
+["HOT QUESTION","Quelle est ta pensée la plus inattendue sur quelqu'un ici ?"]
+]
+];
+
+const secrets=[
+"Glisse le mot « ananas » dans la conversation sans te faire repérer.",
+"Fais rire deux personnes sans leur expliquer pourquoi.",
+"Place discrètement le mot « catastrophe » dans une phrase.",
+"Fais un compliment sincère à quelqu'un.",
+"Obtiens un high-five sans révéler ta mission."
+];
+
+let players=[],scores=[],active=0,votes={},usedSecret=null;
+
+function addPlayer(){
+ const n=document.getElementById("name").value.trim();
+ if(!n||players.length>=12)return;
+ if(players.some(p=>p.toLowerCase()===n.toLowerCase())){
+  alert("Ce pseudo existe déjà.");return;
+ }
+ players.push(n);scores.push(0);
+ document.getElementById("name").value="";
+ renderPlayers();
+}
+function renderPlayers(){
+ document.getElementById("players").innerHTML=players.map((p,i)=>
+ `<div class="player">${p}<span>${scores[i]} pts</span></div>`).join("");
+}
+function startGame(){
+ if(players.length<2){alert("Ajoute au moins 2 joueurs.");return;}
+ document.getElementById("setup").classList.add("hidden");
+ document.getElementById("game").classList.remove("hidden");
+ renderGame();newCard();
+}
+function renderGame(){
+ document.getElementById("activeName").textContent=players[active];
+ document.getElementById("turnInfo").textContent="Tour "+(active+1)+" · "+players.length+" joueurs";
+ renderPlayers();renderScores();renderVotes();
+}
+function newCard(){
+ const level=Number(document.getElementById("level").value);
+ const deck=decks[level];
+ const c=deck[Math.floor(Math.random()*deck.length)];
+ document.getElementById("cardType").textContent=c[0];
+ document.getElementById("question").textContent=c[1];
+ document.getElementById("penalty").textContent=
+ ["1 gorgée","2 gorgées","3 gorgées"][level]+" maximum si tu passes (boisson au choix).";
+ hideSecret();
+}
+function revealSecret(){
+ usedSecret=secrets[Math.floor(Math.random()*secrets.length)];
+ document.getElementById("secretText").textContent=usedSecret;
+ document.getElementById("secretText").classList.remove("hidden");
+ document.getElementById("hideSecret").classList.remove("hidden");
+}
+function hideSecret(){
+ document.getElementById("secretText").classList.add("hidden");
+ document.getElementById("hideSecret").classList.add("hidden");
+}
+function skipCard(){
+ const l=Number(document.getElementById("level").value);
+ scores[active]+=l+1;
+ renderScores();renderPlayers();newCard();
+}
+function nextTurn(){
+ active=(active+1)%players.length;
+ votes={};
+ renderGame();newCard();
+}
+function renderScores(){
+ document.getElementById("scores").innerHTML=players.map((p,i)=>
+ `<div class="player">${p}<b>${scores[i]} pts</b></div>`).join("");
+}
+function renderVotes(){
+ document.getElementById("voteButtons").innerHTML=players.map((p,i)=>
+ `<button class="secondary" onclick="castVote(${i})">${p}</button>`).join("");
+ document.getElementById("voteResult").textContent=
+ "Votes : "+Object.values(votes).length;
+}
+function castVote(i){
+ const voter="v"+Object.keys(votes).length;
+ votes[voter]=i;
+ document.getElementById("voteResult").textContent=
+ "Votes enregistrés : "+Object.keys(votes).length;
+}
+</script>
+</body>
+</html>
