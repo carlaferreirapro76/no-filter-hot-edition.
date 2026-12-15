@@ -375,11 +375,35 @@ async function ensureLogin(){
   }
 }
 
+function showWelcome(){
+  $("welcomeScreen").classList.remove("hidden");
+  $("gameMenu").classList.add("hidden");
+  $("createForm").classList.add("hidden");
+  $("joinForm").classList.add("hidden");
+}
+
+function showGameMenu(){
+  $("welcomeScreen").classList.add("hidden");
+  $("gameMenu").classList.remove("hidden");
+  $("createForm").classList.add("hidden");
+  $("joinForm").classList.add("hidden");
+}
+
+function showCreateForm(){
+  $("gameMenu").classList.add("hidden");
+  $("createForm").classList.remove("hidden");
+}
+
+function showJoinForm(){
+  $("gameMenu").classList.add("hidden");
+  $("joinForm").classList.remove("hidden");
+}
+
 async function createRoom(){
   try{
     say("Création du salon...");
     await ensureLogin();
-    const nickname = $("nickname").value.trim();
+    const nickname = $("joinNickname").value.trim();
     const {data,error} = await db.rpc("create_game_room",{p_nickname:nickname});
     if(error) throw error;
     enterRoom(data);
