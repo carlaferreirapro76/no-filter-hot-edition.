@@ -186,6 +186,27 @@ hr{border:0;border-top:1px solid #ffffff18;margin:20px 0}
   animation: cardFlip 0.65s ease both;
 }
 
+/* Effet spécial CHAOS TOTAL */
+@keyframes chaosFlash {
+  0% {
+    box-shadow: 0 0 10px #ff3978;
+    filter: brightness(1);
+  }
+  50% {
+    box-shadow: 0 0 45px #ff3978, 0 0 70px #9b5cff;
+    filter: brightness(1.5);
+  }
+  100% {
+    box-shadow: 0 0 20px #ff3978;
+    filter: brightness(1);
+  }
+}
+
+.game-card.chaos-effect {
+  animation: chaosFlash 0.9s ease;
+  border-color: #ff3978;
+}
+
 @keyframes cardFlip {
   0% {
     opacity: 0;
