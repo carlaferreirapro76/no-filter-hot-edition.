@@ -442,6 +442,16 @@ function renderCard(){
   }
 
   $("cardCategory").textContent = card.card_type || "NO FILTER";
+  
+  const isChaos = Number(room.game_level) === 2;
+
+  gameCard.classList.remove("chaos-effect");
+
+  if(isChaos && gameCard){
+    void gameCard.offsetWidth;
+    gameCard.classList.add("chaos-effect");
+  }
+
   $("cardText").textContent = card.card_text || "Aucune carte disponible.";
   $("cardNumber").textContent =
     levels[room.game_level || 0]+" · Tour "+currentRound;
