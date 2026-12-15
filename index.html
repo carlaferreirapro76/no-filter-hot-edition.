@@ -310,6 +310,30 @@ hr{border:0;border-top:1px solid #ffffff18;margin:20px 0}
 </button>
 
 <div id="inviteQR" class="hidden" style="text-align:center;margin-top:20px;">
+  async function shareInvite(){
+  const code = $("codeDisplay").textContent.trim();
+  const url = new URL(window.location.href);
+  url.searchParams.set("room", code);
+
+  const shareData = {
+    title: "NO FILTER 🔥",
+    text: "Rejoins ma partie NO FILTER !",
+    url: url.toString()
+  };
+
+  try {
+    if(navigator.share){
+      await navigator.share(shareData);
+    } else {
+      await navigator.clipboard.writeText(url.toString());
+      say("Lien copié ! Tu peux le partager.");
+    }
+  } catch(e){
+    if(e.name !== "AbortError"){
+      say("Impossible de partager le lien.");
+    }
+  }
+}
   <h3>SCANNE POUR REJOINDRE 🔥</h3>
   <div id="qrCode"></div>
   <p class="small">Scanne ce QR code pour rejoindre le salon.</p>
