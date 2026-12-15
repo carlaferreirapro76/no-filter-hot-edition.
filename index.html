@@ -440,7 +440,7 @@ async function createRoom(){
   try{
     say("Création du salon...");
     await ensureLogin();
-    const nickname = $("joinNickname").value.trim();
+  const nickname = $("nickname").value.trim();
     const {data,error} = await db.rpc("create_game_room",{p_nickname:nickname});
     if(error) throw error;
     enterRoom(data);
