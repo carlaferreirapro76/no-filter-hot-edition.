@@ -446,6 +446,39 @@ function showJoinForm(){
   $("joinForm").classList.remove("hidden");
 }
 
+function showInviteQR(){
+  const code = $("codeDisplay").textContent.trim();
+
+  if(!code || code === "------"){
+    say("Code du salon introuvable.");
+    return;
+  }
+
+  const inviteURL = new URL(window.location.href);
+  inviteURL.searchParams.set("room", code);
+
+  $("inviteQR").classList.remove("hidden");
+  $("qrCode").innerHTML = "";
+
+  new QRCode($("qrCode"), {
+    text: inviteURL.toString(),
+    width: 220,
+    height: 220
+  });
+}
+
+function hideInviteQR(){
+  $("inviteQR").classList.add("hidden");
+}
+
+// Reconnaître automatiquement une invitation
+const invitedRoomCode = new URLSearchParams(window.location.search).get("room");
+
+if(invitedRoomCode){
+  $("roomCode").value = invitedRoomCode.toUpperCase();
+  showJoinForm();
+}
+
 async function createRoom(){
   try{
     say("Création du salon...");
