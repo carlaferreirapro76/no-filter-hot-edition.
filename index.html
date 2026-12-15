@@ -180,6 +180,27 @@ hr{border:0;border-top:1px solid #ffffff18;margin:20px 0}
   .card-text{font-size:22px}
 }
 
+/* Animation de retournement des cartes */
+.game-card {
+  transform-style: preserve-3d;
+  animation: cardFlip 0.65s ease both;
+}
+
+@keyframes cardFlip {
+  0% {
+    opacity: 0;
+    transform: perspective(900px) rotateY(75deg) scale(0.92);
+  }
+  60% {
+    opacity: 1;
+    transform: perspective(900px) rotateY(-8deg) scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(900px) rotateY(0deg) scale(1);
+  }
+}
+
 </style>
 </head>
 <body>
