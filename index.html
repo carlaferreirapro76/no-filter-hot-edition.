@@ -445,12 +445,17 @@ function renderCard(){
   
   const isChaos = Number(room.game_level) === 2;
 
+  
+if(gameCard && gameCard.dataset.chaosCardKey !== String(newCardKey)){
+  gameCard.dataset.chaosCardKey = String(newCardKey);
   gameCard.classList.remove("chaos-effect");
 
-  if(isChaos && gameCard){
+  if(isChaos){
     void gameCard.offsetWidth;
     gameCard.classList.add("chaos-effect");
   }
+}
+
 
   $("cardText").textContent = card.card_text || "Aucune carte disponible.";
   $("cardNumber").textContent =
