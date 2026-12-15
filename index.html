@@ -230,13 +230,39 @@ hr{border:0;border-top:1px solid #ffffff18;margin:20px 0}
 <div class="sub">HOT EDITION · Le jeu commence ici 🔥</div>
 
 <div id="login" class="card">
-<h2>Entre dans le jeu</h2>
-<input id="nickname" maxlength="20" placeholder="Ton pseudo (2 à 20 caractères)">
-<button onclick="createRoom()">Créer un salon</button>
-<hr>
-<input id="roomCode" maxlength="6" placeholder="Code du salon">
-<button class="secondary" onclick="joinRoom()">Rejoindre un salon</button>
+
+  <div id="welcomeScreen" class="welcome-screen">
+    <div class="welcome-logo">NO FILTER</div>
+    <div class="welcome-edition">HOT EDITION 🔥</div>
+    <p>Pas de filtre. Pas de limites. Juste le chaos.</p>
+    <button onclick="showGameMenu()">JOUER 🔥</button>
+    <div class="small">18+ · Entre adultes consentants</div>
+  </div>
+
+  <div id="gameMenu" class="hidden">
+    <h2>CHOISIS TON MODE</h2>
+    <button onclick="showCreateForm()">CRÉER UN SALON</button>
+    <button class="secondary" onclick="showJoinForm()">REJOINDRE UN SALON</button>
+    <button class="secondary" onclick="showWelcome()">RETOUR</button>
+  </div>
+
+  <div id="createForm" class="hidden">
+    <h2>CRÉER UN SALON 🔥</h2>
+    <input id="nickname" maxlength="20" placeholder="Ton pseudo (2 à 20 caractères)">
+    <button onclick="createRoom()">CRÉER MON SALON</button>
+    <button class="secondary" onclick="showGameMenu()">RETOUR</button>
+  </div>
+
+  <div id="joinForm" class="hidden">
+    <h2>REJOINDRE UN SALON</h2>
+    <input id="joinNickname" maxlength="20" placeholder="Ton pseudo (2 à 20 caractères)">
+    <input id="roomCode" maxlength="6" placeholder="Code du salon">
+    <button onclick="joinRoom()">REJOINDRE 🔥</button>
+    <button class="secondary" onclick="showGameMenu()">RETOUR</button>
+  </div>
+
 </div>
+
 
 <div id="game" class="hidden">
 <div class="card">
