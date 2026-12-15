@@ -1,12 +1,307 @@
-select
-  tablename,
-  rowsecurity as rls_enabled
-from pg_tables
-where schemaname = 'public'
-  and tablename in (
-    'rooms',
-    'players',
-    'votes',
-    'secret_missions'
-  )
-order by tablename;
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NO FILTER — HOT EDITION</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#111;color:#fff;font-family:Arial,sans-serif;padding:22px}
+main{max-width:520px;margin:auto}
+h1{font-size:38px;color:#ff3978;margin-bottom:4px}
+.sub{color:#aaa;margin-bottom:25px}
+.card{background:#202020;border:1px solid #393939;border-radius:16px;padding:18px;margin:15px 0}
+input,button{width:100%;padding:14px;border-radius:10px;font-size:16px;margin:6px 0}
+input{background:#111;color:white;border:1px solid #555}
+button{background:#ff3978;color:white;border:0;font-weight:bold}
+button.secondary{background:#393939}
+.small{color:#aaa;font-size:13px}
+.player{padding:12px;background:#303030;border-radius:10px;margin:8px 0}
+.code{font-size:30px;letter-spacing:5px;color:#ff3978;font-weight:bold}
+.hidden{display:none}
+#message{padding:12px;color:#ffd2df;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+<h1>NO FILTER</h1>
+<div class="sub">HOT EDITION · Le jeu commence ici 🔥</div>
+
+<div id="login" class="card">
+<h2>Entre dans le jeu</h2>
+<input id="nickname" maxlength="20" placeholder="Ton pseudo (2 à 20 caractères)">
+<button onclick="createRoom()">Créer un salon</button>
+<hr>
+<input id="roomCode" maxlength="6" placeholder="Code du salon">
+<button class="secondary" onclick="joinRoom()">Rejoindre un salon</button>
+</div>
+
+<div id="game" class="hidden">
+<div class="card">
+<div class="small">CODE D'INVITATION</div>
+<div class="code" id="codeDisplay">------</div>
+<div id="roomStatus"></div>
+</div>
+
+<div class="card">
+<h2>Les joueurs</h2>
+<div id="players"></div>
+<button class="secondary" id="readyButton" onclick="toggleReady()">Je suis prêt(e)</button>
+<button onclick="startGame()">Lancer la partie</button>
+</div>
+
+<div class="card">
+<h2>Votes</h2>
+<div id="votes"></div>
+</div>
+
+<div class="card">
+<h2>🤫 Ta mission secrète</h2>
+<div id="mission">Aucune mission pour le moment.</div>
+<button class="secondary" onclick="completeMission()">Mission accomplie !</button>
+</div>
+
+<div class="card">
+<h2>Le Pote Traître</h2>
+<div class="small">Réservé à l'hôte : attribue une mission secrète.</div>
+<div id="missionPlayers"></div>
+</div>
+
+<button class="secondary" onclick="leaveRoom()">Quitter le salon</button>
+</div>
+<div id="message"></div>
+</main>
+
+<script>
+const SUPABASE_URL = "https://zidncphfyxohpkgvbwcv.supabase.co";
+const SUPABASE_KEY = "sb_publishable__RFJD-HyyzChL4kF7_zrSw_zI-oVJhe";
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let roomId = localStorage.getItem("nf_room_id");
+let playerId = localStorage.getItem("nf_player_id");
+let roomCode = "";
+let currentRoom = null;
+let currentPlayers = [];
+let currentRound = 1;
+let refreshTimer = null;
+
+const $ = id => document.getElementById(id);
+const say = text => $("message").textContent = text;
+
+function clean(value){
+  return String(value ?? "").replace(/[&<>"']/g, c =>
+    ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])
+  );
+}
+
+async function ensureLogin(){
+  const {data:{session}} = await db.auth.getSession();
+  if(!session){
+    const {error} = await db.auth.signInAnonymously();
+    if(error) throw error;
+  }
+}
+
+async function createRoom(){
+  try{
+    say("Création du salon...");
+    await ensureLogin();
+    const nickname = $("nickname").value.trim();
+    const {data,error} = await db.rpc("create_game_room",{p_nickname:nickname});
+    if(error) throw error;
+    enterRoom(data);
+  }catch(e){say(e.message);}
+}
+
+async function joinRoom(){
+  try{
+    say("Connexion au salon...");
+    await ensureLogin();
+    const nickname = $("nickname").value.trim();
+    const code = $("roomCode").value.trim().toUpperCase();
+    const {data,error} = await db.rpc("join_game_room",{
+      p_room_code:code,p_nickname:nickname
+    });
+    if(error) throw error;
+    enterRoom(data);
+  }catch(e){say(e.message);}
+}
+
+function enterRoom(data){
+  roomId = data.room_id;
+  playerId = data.player_id;
+  roomCode = data.room_code;
+  localStorage.setItem("nf_room_id",roomId);
+  localStorage.setItem("nf_player_id",playerId);
+  $("login").classList.add("hidden");
+  $("game").classList.remove("hidden");
+  $("codeDisplay").textContent = roomCode;
+  say("Bienvenue "+data.nickname+" !");
+  refreshRoom();
+  if(refreshTimer) clearInterval(refreshTimer);
+  refreshTimer = setInterval(refreshRoom,2500);
+}
+
+async function refreshRoom(){
+  if(!roomId || !playerId) return;
+  try{
+    const {data:room,error:roomError} = await db
+      .from("rooms").select("*").eq("id",roomId).maybeSingle();
+    if(roomError) throw roomError;
+    if(!room) throw new Error("Salon introuvable.");
+
+    const {data:players,error:playersError} = await db
+      .from("players").select("*").eq("room_id",roomId).order("joined_at");
+    if(playersError) throw playersError;
+
+    currentRoom = room;
+    currentPlayers = players || [];
+    currentRound = room.round_number || 1;
+
+    $("codeDisplay").textContent = room.room_code;
+    $("roomStatus").textContent =
+      room.status === "playing" ? "🔥 Partie en cours · Tour "+currentRound :
+      room.status === "finished" ? "Partie terminée" : "En attente des joueurs";
+
+    const me = currentPlayers.find(p => p.id === playerId);
+    $("readyButton").textContent = me && me.is_ready ? "Je ne suis plus prêt(e)" : "Je suis prêt(e)";
+
+    $("players").innerHTML = currentPlayers.map(p =>
+      `<div class="player">${clean(p.nickname)}
+      ${p.id===room.host_player_id ? " 👑 Hôte" : ""}
+      ${p.is_ready ? " · ✅ Prêt" : " · ⏳ En attente"}
+      · Score : ${p.score || 0}</div>`
+    ).join("");
+
+    $("missionPlayers").innerHTML =
+      room.host_player_id === playerId
+      ? currentPlayers.filter(p => p.id !== playerId).map(p =>
+        `<button class="secondary" data-player="${p.id}">Donner une mission à ${clean(p.nickname)}</button>`
+      ).join("")
+      : "Seul l'hôte peut attribuer les missions.";
+
+    document.querySelectorAll("[data-player]").forEach(button => {
+      button.addEventListener("click", () => assignMission(button.dataset.player));
+    });
+
+    const {data:missions,error:missionError} = await db
+      .from("secret_missions").select("*")
+      .eq("room_id",roomId).eq("round_number",currentRound);
+    if(missionError) throw missionError;
+
+    const myMission = (missions || []).find(m => m.player_id === playerId);
+    $("mission").textContent = myMission
+      ? myMission.mission_text + (myMission.completed ? " · ✅ Accomplie" : "")
+      : "Aucune mission pour le moment.";
+
+    const {data:votes,error:voteError} = await db
+      .from("votes").select("*")
+      .eq("room_id",roomId).eq("round_number",currentRound);
+    if(voteError) throw voteError;
+
+    $("votes").innerHTML = currentRoom.status === "playing"
+      ? currentPlayers.filter(p => p.id !== playerId).map(p =>
+        `<button class="secondary" data-vote="${p.id}">Voter pour ${clean(p.nickname)}</button>`
+      ).join("") + `<div class="small">${(votes||[]).length} vote(s) enregistré(s).</div>`
+      : "Les votes seront disponibles quand la partie aura commencé.";
+
+    document.querySelectorAll("[data-vote]").forEach(button => {
+      button.addEventListener("click", () => vote(button.dataset.vote));
+    });
+  }catch(e){say(e.message);}
+}
+
+async function toggleReady(){
+  try{
+    const me = currentPlayers.find(p => p.id===playerId);
+    if(!me) return;
+    const {error} = await db.rpc("set_player_ready",{
+      p_room_id:roomId,p_ready:!me.is_ready
+    });
+    if(error) throw error;
+    await refreshRoom();
+  }catch(e){say(e.message);}
+}
+
+async function startGame(){
+  try{
+    const {error} = await db.rpc("start_game",{p_room_id:roomId});
+    if(error) throw error;
+    say("La partie est lancée !");
+    await refreshRoom();
+  }catch(e){say(e.message);}
+}
+
+async function vote(targetId){
+  try{
+    const {error} = await db.rpc("submit_vote",{
+      p_room_id:roomId,p_target_player_id:targetId
+    });
+    if(error) throw error;
+    say("Ton vote a été enregistré.");
+    await refreshRoom();
+  }catch(e){say(e.message);}
+}
+
+async function assignMission(targetId){
+  const player = currentPlayers.find(p => p.id === targetId);
+  const mission = prompt("Mission secrète pour "+(player?.nickname || "ce joueur")+" :");
+  if(!mission) return;
+  try{
+    const {error} = await db.rpc("assign_secret_mission",{
+      p_room_id:roomId,p_player_id:targetId,p_mission_text:mission
+    });
+    if(error) throw error;
+    say("Mission attribuée.");
+    await refreshRoom();
+  }catch(e){say(e.message);}
+}
+
+async function completeMission(){
+  try{
+    const {error} = await db.rpc("complete_secret_mission",{
+      p_room_id:roomId,p_round_number:currentRound
+    });
+    if(error) throw error;
+    say("Mission validée !");
+    await refreshRoom();
+  }catch(e){say(e.message);}
+}
+
+function leaveRoom(){
+  if(refreshTimer) clearInterval(refreshTimer);
+  localStorage.removeItem("nf_room_id");
+  localStorage.removeItem("nf_player_id");
+  roomId = null;
+  playerId = null;
+  $("game").classList.add("hidden");
+  $("login").classList.remove("hidden");
+  say("Tu as quitté l'affichage du salon.");
+}
+
+(async function init(){
+  try{
+    await ensureLogin();
+    if(roomId && playerId){
+      const {data:players,error} = await db.from("players")
+        .select("*").eq("id",playerId).eq("room_id",roomId);
+      if(error) throw error;
+      if(players && players.length){
+        enterRoom({
+          room_id:roomId,player_id:playerId,
+          room_code:"------",nickname:players[0].nickname
+        });
+      }else{
+        localStorage.removeItem("nf_room_id");
+        localStorage.removeItem("nf_player_id");
+        roomId = null;
+        playerId = null;
+      }
+    }
+  }catch(e){say("Connexion impossible : "+e.message);}
+})();
+</script>
+</body>
+</html>
