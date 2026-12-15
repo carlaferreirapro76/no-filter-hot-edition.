@@ -397,7 +397,7 @@ async function setLevel(level){
   }catch(e){say(e.message);}
   finally{busy=false;}
 }
-
+  
 function renderCard(){
   const room = currentRoom;
   const playing = room && room.status === "playing";
@@ -409,6 +409,16 @@ function renderCard(){
   const isMyTurn = room.current_player_id === playerId;
   const myPasses = Number((room.pass_counts || {})[playerId] || 0);
   const pending = Boolean((room.pending_cul_sec || {})[playerId]);
+
+  const gameCard = document.querySelector(".game-card");
+  const newCardKey = card.id || card.card_text || "";
+
+  if(gameCard && gameCard.dataset.cardKey !== String(newCardKey)){
+    gameCard.dataset.cardKey = String(newCardKey);
+    gameCard.style.animation = "none";
+    void gameCard.offsetWidth;
+    gameCard.style.animation = "cardFlip 0.65s ease both";
+  }
 
   $("cardCategory").textContent = card.card_type || "NO FILTER";
   $("cardText").textContent = card.card_text || "Aucune carte disponible.";
