@@ -305,6 +305,16 @@ hr{border:0;border-top:1px solid #ffffff18;margin:20px 0}
 <div class="card">
 <div class="small">CODE D'INVITATION</div>
 <div class="code" id="codeDisplay">------</div>
+<button class="secondary" onclick="showInviteQR()">
+📲 INVITER DES AMIS
+</button>
+
+<div id="inviteQR" class="hidden" style="text-align:center;margin-top:20px;">
+  <h3>SCANNE POUR REJOINDRE 🔥</h3>
+  <div id="qrCode"></div>
+  <p class="small">Scanne ce QR code pour rejoindre le salon.</p>
+  <button class="secondary" onclick="hideInviteQR()">FERMER</button>
+</div>
 <div id="roomStatus"></div>
 </div>
 
@@ -793,5 +803,6 @@ function leaveRoom(){
   }catch(e){say("Connexion impossible : "+e.message);}
 })();
 </script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </body>
 </html>
