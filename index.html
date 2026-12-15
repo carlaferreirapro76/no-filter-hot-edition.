@@ -451,7 +451,7 @@ async function joinRoom(){
   try{
     say("Connexion au salon...");
     await ensureLogin();
-    const nickname = $("nickname").value.trim();
+    const nickname = $("joinNickname").value.trim();
     const code = $("roomCode").value.trim().toUpperCase();
     const {data,error} = await db.rpc("join_game_room",{
       p_room_code:code,p_nickname:nickname
